@@ -1,7 +1,7 @@
 # Software Design Document (SDD) & Technical Specification
 
 **Proyek:** SPK Pemilihan Destinasi Wisata Eks-Karesidenan Kedu (SAW vs TOPSIS)  
-**Versi:** 1.1 (Tech Stack: Python + Flet + MySQL)  
+**Versi:** 1.2 (Tech Stack: Next.js + TypeScript + Tailwind CSS + Prisma + MySQL)  
 
 ---
 
@@ -9,12 +9,13 @@
 
 | Lapisan | Teknologi | Alasan Pemilihan |
 | :--- | :--- | :--- |
-| **Bahasa & UI Web** | **Python 3.11+ & Flet (`ft.AppView.WEB_BROWSER`)** | Satu bahasa (Python) untuk UI web, logika bisnis, dan komputasi matriks tanpa perlu memisahkan frontend & backend. |
-| **Database & ORM** | **MySQL + SQLAlchemy + `pymysql`** | Database relasional standar industri/kampus; SQLAlchemy menyediakan ORM yang aman dari SQL Injection serta migrasi skema yang rapi. |
-| **Komputasi Matriks** | **NumPy, Pandas, SciPy (`spearmanr`)** | Perhitungan vektor & matriks SAW, TOPSIS, serta Korelasi Spearman $\rho$ lebih ringkas, cepat, dan presisi. |
-| **Visualisasi Data** | **Flet Charts (`ft.BarChart`, `ft.LineChart`)** | Grafik interaktif bawaan Flet untuk membandingkan skor $V$ dan pergeseran peringkat uji sensitivitas secara *real-time*. |
-| **Ekspor Dokumen** | **`openpyxl` & `fpdf2`** | Ekspor langsung hasil matriks, langkah perhitungan, dan perbandingan ke format Excel (`.xlsx`) dan PDF melalui `assets/exports/` + `page.launch_url()`. |
-| **Unit Testing** | **`pytest`** | Menguji ketepatan rumus SAW, TOPSIS, dan Spearman $\rho$ terhadap studi kasus hitungan manual. |
+| **Full-Stack Framework** | **Next.js (App Router) + TypeScript** | Mendukung frontend & backend API dalam satu repositori; *type-safety* mencegah kesalahan tipe data pada matriks perhitungan. |
+| **Styling & UI** | **Tailwind CSS + Lucide Icons** | Pengembangan antarmuka cepat, bersih, dan responsif untuk desktop maupun mobile. |
+| **Database & ORM** | **MySQL + Prisma ORM** | Database relasional standar; Prisma memetakan tipe `Float` ke `DOUBLE` (64-bit) di MySQL serta menjaga skema & migrasi tetap terstruktur. |
+| **Komputasi Matriks** | **TypeScript Pure Engine (`src/lib/spk/`)** | Perhitungan SAW, TOPSIS, Korelasi Spearman $\rho$, dan Uji Sensitivitas berjalan di memori Node.js menggunakan presisi *64-bit floating point*. |
+| **Visualisasi Data** | **Recharts** | Menampilkan grafik batang perbandingan skor $V$ dan pergerakan peringkat antar metode. |
+| **Ekspor Dokumen** | **SheetJS (`xlsx`) & `jspdf` / `jspdf-autotable`** | Ekspor langsung tabel matriks, langkah perhitungan, dan perbandingan ke Excel (`.xlsx`) dan PDF. |
+| **Unit Testing** | **Vitest** | Menguji ketepatan rumus SAW, TOPSIS, dan Spearman $\rho$ terhadap studi kasus hitungan manual hingga toleransi $\le 10^{-6}$. |
 
 ---
 
@@ -23,95 +24,104 @@
 ```text
 Projek-SPK/
 ├── .agent/                    # Dokumentasi (PRD, SRS, SDD, PLAN)
-├── .env                       # Konfigurasi koneksi MySQL (DB_HOST, DB_USER, DB_PASS, DB_NAME)
-├── requirements.txt           # Daftar library Python (flet, sqlalchemy, pymysql, numpy, pandas, scipy, openpyxl, fpdf2, bcrypt, pytest)
-├── main.py                    # Entry point aplikasi Flet Web (routing & layout utama)
-├── assets/
-│   └── exports/               # Folder sementara file hasil ekspor PDF/Excel untuk diunduh browser
-├── app/
-│   ├── config.py              # Load .env & konfigurasi koneksi MySQL
-│   ├── database/
-│   │   ├── connection.py      # Engine & SessionLocal SQLAlchemy (MySQL)
-│   │   ├── models.py          # Model ORM: User, Kriteria, Alternatif, NilaiMatriks, HasilPerhitungan
-│   │   └── seed.py            # Seeder akun admin, 5 kriteria, dan 25-30 wisata Eks-Karesidenan Kedu
-│   ├── services/
-│   │   ├── auth_service.py    # Login admin & verifikasi password (bcrypt)
-│   │   ├── master_service.py  # Operasi CRUD Kriteria, Alternatif, dan Matriks Penilaian
-│   │   ├── export_service.py  # Generator laporan Excel (.xlsx) & PDF
+├── .env                       # Konfigurasi DATABASE_URL MySQL
+├── prisma/
+│   ├── schema.prisma          # Skema database MySQL (provider = "mysql")
+│   └── seed.ts                # Data awal (admin, 5 kriteria, 25-30 wisata Kedu)
+├── src/
+│   ├── app/
+│   │   ├── page.tsx           # Dashboard Publik / Rekomendasi & Simulasi Bobot
+│   │   ├── login/page.tsx     # Halaman Login Admin
+│   │   ├── admin/
+│   │   │   ├── kriteria/      # CRUD Kriteria & Bobot
+│   │   │   ├── alternatif/    # CRUD Destinasi Wisata
+│   │   │   └── matriks/       # Input/Edit Matriks Penilaian X & Impor CSV/Excel
+│   │   ├── perhitungan/       # Step-by-step SAW & TOPSIS
+│   │   ├── perbandingan/      # Analisis Komparatif, Spearman ρ, Grafik & Sensitivitas
+│   │   └── api/
+│   │       ├── auth/          # Login, Logout, Session
+│   │       ├── kriteria/      # GET, POST, PUT, DELETE
+│   │       ├── alternatif/    # GET, POST, PUT, DELETE
+│   │       ├── matriks/       # GET, PUT (bulk update)
+│   │       └── spk/           # POST hitung SAW, TOPSIS, Perbandingan, Sensitivitas
+│   ├── lib/
+│   │   ├── prisma.ts          # Singleton Prisma client
+│   │   ├── auth.ts            # Utilitas session & password hash (bcryptjs)
 │   │   └── spk/
-│   │       ├── types.py       # Dataclass/TypedDict untuk input & output matriks
-│   │       ├── saw.py         # Implementasi algoritma SAW
-│   │       ├── topsis.py      # Implementasi algoritma TOPSIS
-│   │       ├── comparison.py  # Korelasi Spearman ρ, Irisan Top-5, selisih rank d & d²
-│   │       └── sensitivity.py # Simulasi uji sensitivitas bobot (±10%, ±20%)
-│   └── views/
-│       ├── dashboard_view.py  # Halaman utama publik (Top-5, filter kabupaten, slider simulasi bobot)
-│       ├── login_view.py      # Halaman Login Admin
-│       ├── admin_kriteria_view.py    # Kelola Kriteria & Bobot
-│       ├── admin_alternatif_view.py  # Kelola Destinasi Wisata
-│       ├── admin_matriks_view.py     # Input/Edit Matriks X & Impor CSV/Excel
-│       ├── perhitungan_view.py       # Step-by-step SAW & TOPSIS (Matriks X, R, Y, A+/A-, D+/D-, V)
-│       └── perbandingan_view.py      # Tabel SAW vs TOPSIS, Spearman ρ, Grafik, & Uji Sensitivitas
-└── tests/
-    └── test_spk.py            # Unit test verifikasi hitungan manual SAW, TOPSIS, & Spearman
+│   │       ├── types.ts       # Interface Matriks, Kriteria, HasilSAW, HasilTOPSIS
+│   │       ├── saw.ts         # Implementasi algoritma SAW
+│   │       ├── topsis.ts      # Implementasi algoritma TOPSIS
+│   │       ├── comparison.ts  # Spearman ρ, Irisan Top-5, d, d²
+│   │       ├── sensitivity.ts # Simulasi perubahan bobot (±10%, ±20%)
+│   │       └── __tests__/
+│   │           └── spk.test.ts # Unit test verifikasi hitungan manual
+│   └── components/            # Komponen UI reusable (tabel, chart, tombol ekspor)
+└── package.json
 ```
 
 ---
 
-## 3. Skema Database (MySQL)
+## 3. Skema Database (MySQL via Prisma)
 
-Konfigurasi koneksi menggunakan string SQLAlchemy:
-`mysql+pymysql://<DB_USER>:<DB_PASS>@<DB_HOST>:<DB_PORT>/<DB_NAME>`
+Konfigurasi `prisma/schema.prisma`:
+```prisma
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+```
+Format `.env`:
+`DATABASE_URL="mysql://root:@localhost:3306/spk_wisata_kedu"`
 
 ### 3.1 Definisi Tabel Relasional
 
 1. **`users`**
-   - `id` (`INT`, PK, Auto Increment)
-   - `username` (`VARCHAR(50)`, Unique, Not Null)
-   - `password_hash` (`VARCHAR(255)`, Not Null)
-   - `nama_lengkap` (`VARCHAR(100)`, Not Null)
-   - `role` (`VARCHAR(20)`, Default `'ADMIN'`)
-   - `created_at` (`DATETIME`, Default `CURRENT_TIMESTAMP`)
+   - `id` (`Int`, `@id @default(autoincrement())`)
+   - `username` (`String`, `@unique`, `VARCHAR(50)`)
+   - `passwordHash` (`String`, `VARCHAR(255)`)
+   - `namaLengkap` (`String`, `VARCHAR(100)`)
+   - `role` (`String`, `@default("ADMIN")`)
+   - `createdAt` (`DateTime`, `@default(now())`)
 
 2. **`kriteria`**
-   - `id` (`INT`, PK, Auto Increment)
-   - `kode` (`VARCHAR(10)`, Unique, Not Null — mis. `'C1'`)
-   - `nama` (`VARCHAR(100)`, Not Null — mis. `'Harga Tiket Masuk'`)
-   - `bobot` (`DOUBLE`, Not Null — mis. `0.25`, total seluruh baris aktif = `1.0`)
-   - `jenis` (`ENUM('benefit', 'cost')`, Not Null)
-   - `satuan` (`VARCHAR(30)`, Not Null — mis. `'Rp'`, `'km'`, `'Skor 1-5'`)
-   - `urutan` (`INT`, Not Null)
+   - `id` (`Int`, `@id @default(autoincrement())`)
+   - `kode` (`String`, `@unique` — mis. `"C1"`)
+   - `nama` (`String` — mis. `"Harga Tiket Masuk"`)
+   - `bobot` (`Float` — tipe `DOUBLE` di MySQL, mis. `0.25`, total = `1.0`)
+   - `jenis` (`Enum JenisKriteria`: `benefit` | `cost`)
+   - `satuan` (`String` — mis. `"Rp"`, `"km"`, `"Skor 1-5"`)
+   - `urutan` (`Int`)
 
 3. **`alternatif`**
-   - `id` (`INT`, PK, Auto Increment)
-   - `kode` (`VARCHAR(10)`, Unique, Not Null — mis. `'A1'`)
-   - `nama` (`VARCHAR(150)`, Not Null — mis. `'Candi Borobudur'`)
-   - `kabupaten` (`VARCHAR(60)`, Not Null — mis. `'Kab. Magelang'`)
-   - `kategori` (`VARCHAR(40)`, Not Null — mis. `'Sejarah'`, `'Alam'`, `'Pantai'`, `'Buatan'`)
-   - `sumber_url` (`VARCHAR(255)`, Nullable)
-   - `created_at` (`DATETIME`, Default `CURRENT_TIMESTAMP`)
+   - `id` (`Int`, `@id @default(autoincrement())`)
+   - `kode` (`String`, `@unique` — mis. `"A1"`)
+   - `nama` (`String` — mis. `"Candi Borobudur"`)
+   - `kabupaten` (`String` — mis. `"Kab. Magelang"`)
+   - `kategori` (`String` — mis. `"Sejarah"`, `"Alam"`, `"Pantai"`, `"Buatan"`)
+   - `sumberUrl` (`String?`)
+   - `createdAt` (`DateTime`, `@default(now())`)
 
 4. **`nilai_matriks`**
-   - `id` (`INT`, PK, Auto Increment)
-   - `alternatif_id` (`INT`, FK -> `alternatif.id`, `ON DELETE CASCADE`)
-   - `kriteria_id` (`INT`, FK -> `kriteria.id`, `ON DELETE CASCADE`)
-   - `nilai` (`DOUBLE`, Not Null — nilai mentah $x_{ij}$)
-   - *Unique Index:* `UNIQUE(alternatif_id, kriteria_id)`
+   - `id` (`Int`, `@id @default(autoincrement())`)
+   - `alternatifId` (`Int`, FK -> `alternatif.id`, `onDelete: Cascade`)
+   - `kriteriaId` (`Int`, FK -> `kriteria.id`, `onDelete: Cascade`)
+   - `nilai` (`Float` — tipe `DOUBLE` di MySQL, nilai mentah $x_{ij}$)
+   - *Unique Index:* `@@unique([alternatifId, kriteriaId])`
 
 5. **`hasil_perhitungan`** *(Snapshot Skenario & Uji Sensitivitas)*
-   - `id` (`INT`, PK, Auto Increment)
-   - `nama_skenario` (`VARCHAR(100)`, Not Null — mis. `'Bobot Awal'`, `'Sensitivitas C1 +10%'`)
-   - `bobot_json` (`JSON`, Not Null)
-   - `spearman_rho` (`DOUBLE`, Not Null)
-   - `irisan_top5` (`INT`, Not Null)
-   - `detail_json` (`JSON`, Not Null — skor & peringkat SAW + TOPSIS)
-   - `created_at` (`DATETIME`, Default `CURRENT_TIMESTAMP`)
+   - `id` (`Int`, `@id @default(autoincrement())`)
+   - `namaSkenario` (`String` — mis. `"Bobot Awal"`, `"Sensitivitas C1 +10%"`)
+   - `bobotJson` (`Json`)
+   - `spearmanRho` (`Float`)
+   - `irisanTop5` (`Int`)
+   - `detailJson` (`Json` — skor & peringkat SAW + TOPSIS)
+   - `createdAt` (`DateTime`, `@default(now())`)
 
 ---
 
 ## 4. Spesifikasi Algoritma Matematis (Wajib Presisi)
 
-Misalkan terdapat $m$ alternatif ($i = 1, \dots, m$) dan $n$ kriteria ($j = 1, \dots, n$), dengan matriks keputusan $X = [x_{ij}]$ dan vektor bobot $W = [w_1, w_2, \dots, w_n]$ di mana $\sum_{j=1}^{n} w_j = 1$.
+Misalkan terdapat $m$ alternatif ($i = 1, \dots, m$) dan $n$ kriteria ($j = 1, \dots, n$), dengan matriks keputusan $X = [x_{ij}]$ dan vektor bobot $W = [w_1, w_2, \dots, w_n]$ di mana $\sum_{j=1}^{n} w_j = 1$. Seluruh perhitungan dieksekusi di TypeScript (`src/lib/spk/`) menggunakan `number` (*64-bit IEEE 754 float*).
 
 ### 4.1 Metode Simple Additive Weighting (SAW)
 
@@ -120,7 +130,7 @@ Misalkan terdapat $m$ alternatif ($i = 1, \dots, m$) dan $n$ kriteria ($j = 1, \
      $$r_{ij} = \frac{x_{ij}}{\max_{i}(x_{ij})}$$
    - Jika kriteria $j$ bertipe **Cost**:
      $$r_{ij} = \frac{\min_{i}(x_{ij})}{x_{ij}}$$
-   - *Guard Edge Case:* Jika $\max_{i}(x_{ij}) = 0$ (Benefit) atau $x_{ij} = 0$ (Cost), sistem harus menolak atau memberi pesan validasi sebelum menghitung agar tidak terjadi pembagian dengan nol.
+   - *Guard Edge Case:* Jika $\max_{i}(x_{ij}) = 0$ (Benefit) atau $x_{ij} = 0$ (Cost), sistem harus menolak atau memberi peringatan validasi sebelum menghitung agar tidak terjadi `NaN`/`Infinity`.
 
 2. **Perhitungan Nilai Preferensi ($V_i$):**
    $$V_i = \sum_{j=1}^{n} w_j \cdot r_{ij}$$
@@ -165,7 +175,7 @@ Misalkan terdapat $m$ alternatif ($i = 1, \dots, m$) dan $n$ kriteria ($j = 1, \
 2. **Korelasi Rank Spearman ($\rho$):**
    - Jika tidak ada peringkat kembar (*ties*):
      $$\rho = 1 - \frac{6 \sum_{i=1}^{m} d_i^2}{m(m^2 - 1)}$$
-   - Jika terdapat peringkat kembar (*ties*), gunakan `scipy.stats.spearmanr(rank_saw, rank_topsis)` agar koreksi *ties* dihitung otomatis dan akurat.
+   - Jika terdapat peringkat kembar (*ties*), gunakan **Korelasi Pearson pada vektor peringkat** (setara dengan rumus Spearman terkoreksi) agar nilai $\rho$ tetap akurat.
 3. **Irisan Top-5:**
    $$\text{Irisan} = |\text{Top5}_{\text{SAW}} \cap \text{Top5}_{\text{TOPSIS}}|$$
 
@@ -178,18 +188,17 @@ Misalkan terdapat $m$ alternatif ($i = 1, \dots, m$) dan $n$ kriteria ($j = 1, \
 
 ---
 
-## 5. Daftar Layanan Internal (Service Layer)
+## 5. Daftar Endpoint API
 
-Karena Flet berjalan langsung di sisi server Python, interaksi data dilakukan melalui pemanggilan fungsi pada `app/services/` (tanpa perlu HTTP REST API eksternal):
-
-| Service / Fungsi | Akses | Fungsi |
-| :--- | :---: | :--- |
-| `auth_service.login()` | Publik | Verifikasi username & password hash admin, simpan status login di `page.session` |
-| `master_service.get_kriteria()` / `save_kriteria()` | Publik / Admin | Ambil, tambah, ubah, hapus kriteria & validasi total bobot = `1.0` |
-| `master_service.get_alternatif()` / `save_alternatif()` | Publik / Admin | Kelola destinasi wisata |
-| `master_service.get_matriks()` / `update_matriks()` | Publik / Admin | Ambil & simpan nilai matriks $X$ ke MySQL |
-| `spk.saw.hitung_saw()` | Publik | Hitung matriks $R$, $V$, dan peringkat SAW |
-| `spk.topsis.hitung_topsis()` | Publik | Hitung matriks $R, Y, A^+, A^-, D^+, D^-, V$, dan peringkat TOPSIS |
-| `spk.comparison.bandingkan()` | Publik | Hitung $d, d^2$, Spearman $\rho$, irisan Top-5 |
-| `spk.sensitivity.uji_sensitivitas()` | Publik | Jalankan skenario perubahan bobot $\pm 10\%$, $\pm 20\%$ |
-| `export_service.to_excel()` / `to_pdf()` | Publik | Generate file laporan ke `assets/exports/` untuk diunduh |
+| Method | Endpoint | Akses | Fungsi |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/api/auth/login` | Publik | Login admin & set cookie sesi |
+| `POST` | `/api/auth/logout` | Admin | Hapus cookie sesi |
+| `GET` | `/api/kriteria` | Publik | Ambil daftar kriteria & bobot |
+| `POST/PUT/DELETE` | `/api/kriteria` | Admin | Kelola kriteria & validasi total bobot = 1 |
+| `GET` | `/api/alternatif` | Publik | Ambil daftar destinasi wisata |
+| `POST/PUT/DELETE` | `/api/alternatif` | Admin | Kelola destinasi wisata |
+| `GET` | `/api/matriks` | Publik | Ambil matriks nilai $X$ |
+| `PUT` | `/api/matriks` | Admin | Simpan/perbarui nilai matriks secara massal |
+| `POST` | `/api/spk/hitung` | Publik | Hitung SAW, TOPSIS, dan Perbandingan (mendukung custom bobot untuk simulasi) |
+| `POST` | `/api/spk/sensitivitas` | Publik | Jalankan skenario uji sensitivitas ($\pm 10\%$, $\pm 20\%$) |
