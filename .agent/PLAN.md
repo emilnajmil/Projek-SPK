@@ -2,7 +2,18 @@
 
 **Proyek:** SPK Pemilihan Destinasi Wisata Eks-Karesidenan Kedu (SAW vs TOPSIS)  
 **Tech Stack:** Next.js (App Router, TypeScript) · Tailwind CSS · Prisma ORM · MySQL  
-**Pendekatan:** Pengerjaan bertahap (4 Fase) untuk menjaga akurasi perhitungan dan meminimalkan bug.
+**Pendekatan:** Pengerjaan bertahap (Fase 0 – Fase 4) untuk menjaga validitas data, akurasi perhitungan, dan meminimalkan bug.
+
+---
+
+## Fase 0: Pengumpulan & Validasi Dataset Wisata Kedu
+**Tujuan:** Mengumpulkan 25–30 data destinasi wisata Eks-Karesidenan Kedu yang valid sesuai aturan pada `.agent/CONTEXT.md`.
+
+- [ ] Kumpulkan daftar 25–30 destinasi unggulan secara proporsional dari Kab. Magelang, Kota Magelang, Kab. Wonosobo, Kab. Temanggung, Kab. Purworejo, dan Kab. Kebumen.
+- [ ] Ambil dan verifikasi nilai `C1` (Harga Tiket), `C2` (Rating), `C3` (Jumlah Ulasan), `C4` (Skor Fasilitas 1–5), dan `C5` (Jarak dari Alun-Alun Kota Magelang) beserta `sumber_url`.
+- [ ] Simpan dataset terverifikasi ke `data/destinasi_kedu.csv`.
+- [ ] Buat perhitungan pembanding awal di Excel/Python untuk dijadikan *ground truth* pengujian unit test.
+- **Kriteria Selesai:** Seluruh 25–30 baris data terisi angka valid ($x_{ij} > 0$) dengan `sumber_url` jelas dan disetujui pengguna.
 
 ---
 
@@ -14,10 +25,7 @@
 - [ ] Siapkan database MySQL lokal (`spk_wisata_kedu`) dan konfigurasi `.env` (`DATABASE_URL`).
 - [ ] Konfigurasi `prisma/schema.prisma` (`provider = "mysql"`) dengan model `User`, `Kriteria`, `Alternatif`, `NilaiMatriks`, dan `HasilPerhitungan`.
 - [ ] Jalankan migrasi awal (`npx prisma migrate dev --name init`).
-- [ ] Buat `prisma/seed.ts` berisi:
-  - Akun admin default.
-  - 5 kriteria awal (`C1`–`C5`) dengan total bobot = `1.0`.
-  - Dataset awal 25–30 destinasi wisata di Eks-Karesidenan Kedu (Magelang, Wonosobo, Temanggung, Purworejo, Kebumen) beserta nilai matriksnya.
+- [ ] Buat `prisma/seed.ts` yang membaca `data/destinasi_kedu.csv`, membuat akun admin default, dan 5 kriteria awal (`C1`–`C5`) dengan total bobot = `1.0`.
 - **Kriteria Selesai:** Server lokal berjalan (`npm run dev`), database MySQL terisi data awal, dan dapat dicek melalui Prisma Studio (`npx prisma studio`).
 
 ---
@@ -44,9 +52,9 @@
 - [ ] Buat modul `src/lib/spk/saw.ts` (normalisasi linear benefit/cost, preferensi $V_i$, ranking dengan penanganan *tie*).
 - [ ] Buat modul `src/lib/spk/topsis.ts` (normalisasi vektor, matriks terbobot $Y$, solusi ideal $A^+/A^-$, jarak $D^+/D^-$, preferensi $V_i$, ranking).
 - [ ] Buat modul `src/lib/spk/comparison.ts` (selisih rank $d$, $d^2$, Korelasi Spearman $\rho$, irisan Top-5, jumlah rank identik).
-- [ ] Buat modul `src/lib/spk/sensitivity.ts` (perubahan bobot $\pm 10\%$ & $\pm 20\%$ dengan normalisasi ulang otomatis).
+- [ ] Buat modul `src/lib/spk/sensitivity.ts` (perubahan bobot relatif $\pm 10\%$ & $\pm 20\%$ dengan normalisasi ulang otomatis).
 - [ ] Tulis **Unit Test** (`src/lib/spk/__tests__/spk.test.ts`) menggunakan `vitest`:
-  - Uji dengan dataset studi kasus hitungan manual (minimal 5 alternatif $\times$ 5 kriteria yang sudah dihitung manual di Excel).
+  - Uji dengan dataset *ground truth* dari Fase 0.
   - Pastikan seluruh nilai $R$, $Y$, $A^+$, $A^-$, $D^+$, $D^-$, $V$, Ranking, dan $\rho$ cocok hingga toleransi $\le 10^{-6}$.
 - **Kriteria Selesai:** `npx vitest run` lulus 100% tanpa error.
 
