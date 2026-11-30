@@ -1,0 +1,80 @@
+// Skema database SPK Pemilihan Destinasi Wisata Eks-Karesidenan Kedu
+// Sumber: .agent/SDD.md bagian 3 (5 tabel). Prisma `Float` dipetakan ke DOUBLE di MySQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum JenisKriteria {
+  benefit
+  cost
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique @db.VarChar(50)
+  passwordHash String   @db.VarChar(255)
+  namaLengkap  String   @db.VarChar(100)
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+
+  @@map("users")
+}
+
+model Kriteria {
+  id     Int           @id @default(autoincrement())
+  kode   String        @unique
+  nama   String
+  bobot  Float
+  jenis  JenisKriteria
+  satuan String
+  urutan Int
+
+  nilaiMatriks NilaiMatriks[]
+
+  @@map("kriteria")
+}
+
+model Alternatif {
+  id        Int      @id @default(autoincrement())
+  kode      String   @unique
+  nama      String
+  kabupaten String
+  kategori  String
+  sumberUrl String?  @db.Text
+  createdAt DateTime @default(now())
+
+  nilaiMatriks NilaiMatriks[]
+
+  @@map("alternatif")
+}
+
+model NilaiMatriks {
+  id           Int   @id @default(autoincrement())
+  alternatifId Int
+  kriteriaId   Int
+  nilai        Float
+
+  alternatif Alternatif @relation(fields: [alternatifId], references: [id], onDelete: Cascade)
+  kriteria   Kriteria   @relation(fields: [kriteriaId], references: [id], onDelete: Cascade)
+
+  @@unique([alternatifId, kriteriaId])
+  @@map("nilai_matriks")
+}
+
+model HasilPerhitungan {
+  id           Int      @id @default(autoincrement())
+  namaSkenario String
+  bobotJson    Json
+  spearmanRho  Float
+  irisanTop5   Int
+  detailJson   Json
+  createdAt    DateTime @default(now())
+
+  @@map("hasil_perhitungan")
+}

@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* Aplikasi memakai satu tema terang; warna diatur lewat kelas Tailwind (bg-slate-50, text-slate-900, dst.). */
+:root {
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
